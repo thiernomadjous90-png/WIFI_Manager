@@ -1,0 +1,128 @@
+// NOTE: on démarre avec SQLite pour accélérer le développement local du MVP.
+// Passer à "postgresql" (Neon/Supabase/RDS) avant la mise en production :
+// SQLite ne gère pas bien la concurrence multi-tenant à grande échelle.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum SubscriptionPlan {
+  STARTER
+  PRO
+  BUSINESS
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum TicketStatus {
+  PENDING
+  PAID
+  ACTIVATED
+  FAILED
+}
+
+// Exploitant = le tenant payant (utilisateur de la plateforme SaaS)
+model Operator {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  zones         Zone[]
+  subscription  Subscription?
+}
+
+model Subscription {
+  id         String             @id @default(cuid())
+  operator   Operator           @relation(fields: [operatorId], references: [id])
+  operatorId String             @unique
+  plan       SubscriptionPlan   @default(STARTER)
+  status     SubscriptionStatus @default(TRIALING)
+  currentPeriodEnd DateTime
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+}
+
+// Une zone WiFi physique (ex: un cybercafé, un site) appartenant à un exploitant
+model Zone {
+  id         String   @id @default(cuid())
+  name       String
+  address    String?
+  operator   Operator @relation(fields: [operatorId], references: [id])
+  operatorId String
+  createdAt  DateTime @default(now())
+
+  router     MikrotikRouter?
+  forfaits   Forfait[]
+  tickets    Ticket[]
+
+  @@index([operatorId])
+}
+
+// Le routeur MikroTik associé à une zone
+model MikrotikRouter {
+  id              String   @id @default(cuid())
+  zone            Zone     @relation(fields: [zoneId], references: [id])
+  zoneId          String   @unique
+  // NOTE: host peut être une IP publique directe OU l'identifiant de l'agent
+  // local si le routeur n'a pas d'IP publique (voir services/mikrotik).
+  host            String
+  apiPort         Int      @default(8728)
+  username        String
+  // NOTE: le mot de passe est chiffré au repos avant d'être stocké
+  // (voir lib/crypto.ts) — jamais stocké en clair, conformément à rules.md #9.
+  encryptedPassword String
+  connectionMode  String   @default("direct") // "direct" | "agent"
+  isOnline        Boolean  @default(false)
+  lastSeenAt      DateTime?
+  createdAt       DateTime @default(now())
+}
+
+// Un forfait vendable (ex: 1h / 500 GNF)
+model Forfait {
+  id            String   @id @default(cuid())
+  zone          Zone     @relation(fields: [zoneId], references: [id])
+  zoneId        String
+  name          String
+  durationMinutes Int
+  dataCapMb     Int?
+  priceGnf      Int
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  tickets       Ticket[]
+
+  @@index([zoneId])
+}
+
+// Une vente de ticket au client final
+model Ticket {
+  id              String       @id @default(cuid())
+  zone            Zone         @relation(fields: [zoneId], references: [id])
+  zoneId          String
+  forfait         Forfait      @relation(fields: [forfaitId], references: [id])
+  forfaitId       String
+  status          TicketStatus @default(PENDING)
+  buyerPhone      String
+  amountGnf       Int
+  paymentProvider String
+  paymentReference String      @unique
+  voucherCode     String?
+  createdAt       DateTime     @default(now())
+  paidAt          DateTime?
+  activatedAt     DateTime?
+
+  @@index([zoneId])
+  @@index([status])
+}

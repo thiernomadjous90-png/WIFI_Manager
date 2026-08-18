@@ -1,0 +1,82 @@
+"use client";
+
+import type { ReactElement } from "react";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+
+// NOTE: page de simulation utilisée uniquement tant que l'agrégateur de
+// paiement réel n'est pas branché (voir services/payment/aggregator.ts).
+// Elle imite l'écran de confirmation Mobile Money le temps du développement.
+export default function MockCheckoutPage(): ReactElement {
+  const searchParams = useSearchParams();
+  const reference = searchParams.get("reference") ?? "";
+  const [voucherCode, setVoucherCode] = useState<string | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirmPayment(): Promise<void> {
+    setIsConfirming(true);
+    setError(null);
+
+    const response = await fetch("/api/payments/mock-confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference }),
+    });
+
+    setIsConfirming(false);
+
+    if (!response.ok) {
+      setError("Échec de la confirmation.");
+      return;
+    }
+
+    const body: unknown = await response.json();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "voucherCode" in body &&
+      typeof (body as { voucherCode: unknown }).voucherCode === "string"
+    ) {
+      setVoucherCode((body as { voucherCode: string }).voucherCode);
+    } else {
+      setError("Paiement enregistré mais activation en attente.");
+    }
+  }
+
+  if (voucherCode !== null) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="text-xl font-bold text-green-700">Vous êtes connecté !</h1>
+        <p className="text-slate-600">Votre code d&apos;accès :</p>
+        <p className="rounded-lg bg-slate-100 px-6 py-3 text-2xl font-mono font-bold tracking-wider">
+          {voucherCode}
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+      <h1 className="text-xl font-bold">Confirmation du paiement</h1>
+      <p className="text-sm text-slate-500">Référence : {reference}</p>
+      <p className="text-slate-600">
+        (Écran de simulation — en production, cette étape se passe sur
+        l&apos;application Orange Money / MTN MoMo du client.)
+      </p>
+      {error !== null && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => void confirmPayment()}
+        disabled={isConfirming}
+        className="rounded-lg bg-brand px-6 py-3 font-medium text-white hover:bg-brand-dark disabled:opacity-60"
+      >
+        {isConfirming ? "Confirmation..." : "Simuler le paiement réussi"}
+      </button>
+    </main>
+  );
+}
