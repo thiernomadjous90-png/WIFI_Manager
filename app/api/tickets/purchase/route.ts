@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { db } from "@/lib/db";
 import { getPaymentAggregator } from "@/services/payment/aggregator";
 import { computeTicketAmount } from "@/lib/pricing";
+import { makeTicketReference } from "@/lib/payment-reference";
 import { purchaseTicketSchema } from "@/types/schemas";
 
 // NOTE: route publique et non authentifiée par design — c'est le point
@@ -22,7 +23,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const amountGnf = computeTicketAmount(forfait);
-  const reference = `TCK-${crypto.randomUUID()}`;
+  const reference = makeTicketReference(crypto.randomUUID());
 
   const ticket = await db.ticket.create({
     data: {

@@ -10,45 +10,40 @@ generator client {
   provider = "prisma-client-js"
 }
 
-enum SubscriptionPlan {
-  STARTER
-  PRO
-  BUSINESS
-}
-
-enum SubscriptionStatus {
-  TRIALING
-  ACTIVE
-  PAST_DUE
-  CANCELED
-}
-
-enum TicketStatus {
-  PENDING
-  PAID
-  ACTIVATED
-  FAILED
-}
+// NOTE: SQLite n'a pas de type enum natif — Prisma n'autorise donc pas
+// le mot-clé "enum" avec ce provider. On utilise des champs String avec
+// les valeurs autorisées documentées ici. À la migration vers PostgreSQL
+// (voir NOTE sur "datasource" plus haut), ces champs pourront redevenir
+// de vrais enums Prisma pour une validation stricte en base.
+//
+// SubscriptionPlan  : "STARTER" | "PRO" | "BUSINESS"
+// SubscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED"
+// TicketStatus      : "PENDING" | "PAID" | "ACTIVATED" | "FAILED"
 
 // Exploitant = le tenant payant (utilisateur de la plateforme SaaS)
 model Operator {
   id            String   @id @default(cuid())
   name          String
   email         String   @unique
+  // NOTE: optionnel — utilisé pour l'initiation du paiement Mobile Money de
+  // l'abonnement (voir features/subscription). Pas obligatoire à
+  // l'inscription pour ne pas alourdir l'onboarding.
+  phone         String?
   passwordHash  String
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  zones         Zone[]
-  subscription  Subscription?
+  zones                Zone[]
+  subscription         Subscription?
+  subscriptionInvoices SubscriptionInvoice[]
 }
 
 model Subscription {
   id         String             @id @default(cuid())
   operator   Operator           @relation(fields: [operatorId], references: [id])
   operatorId String             @unique
-  plan       SubscriptionPlan   @default(STARTER)
-  status     SubscriptionStatus @default(TRIALING)
+  plan       String             @default("STARTER")
+  status     String             @default("TRIALING")
   currentPeriodEnd DateTime
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
@@ -106,6 +101,26 @@ model Forfait {
   @@index([zoneId])
 }
 
+// Une facture d'abonnement (un paiement mensuel de l'exploitant vers la
+// plateforme). NOTE: distinct du modèle Ticket (vente au client final) même
+// si le flux de paiement CinetPay sous-jacent est le même — les deux sont
+// distingués par le préfixe de leur référence ("SUB-" vs "TCK-"), voir
+// lib/payment-reference.ts.
+model SubscriptionInvoice {
+  id              String   @id @default(cuid())
+  operator        Operator @relation(fields: [operatorId], references: [id])
+  operatorId      String
+  plan            String   // "STARTER" | "PRO" | "BUSINESS"
+  amountGnf       Int
+  status          String   @default("PENDING") // "PENDING" | "PAID" | "FAILED"
+  paymentProvider String
+  paymentReference String  @unique
+  createdAt       DateTime @default(now())
+  paidAt          DateTime?
+
+  @@index([operatorId])
+}
+
 // Une vente de ticket au client final
 model Ticket {
   id              String       @id @default(cuid())
@@ -113,7 +128,7 @@ model Ticket {
   zoneId          String
   forfait         Forfait      @relation(fields: [forfaitId], references: [id])
   forfaitId       String
-  status          TicketStatus @default(PENDING)
+  status          String       @default("PENDING")
   buyerPhone      String
   amountGnf       Int
   paymentProvider String

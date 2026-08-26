@@ -3,13 +3,19 @@
 import type { ReactElement } from "react";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { isSubscriptionReference } from "@/lib/payment-reference";
 
 // NOTE: page de simulation utilisée uniquement tant que l'agrégateur de
 // paiement réel n'est pas branché (voir services/payment/aggregator.ts).
-// Elle imite l'écran de confirmation Mobile Money le temps du développement.
+// Elle imite l'écran de confirmation Mobile Money le temps du développement,
+// pour les deux flux possibles : achat de ticket (avec voucher) et paiement
+// d'abonnement exploitant (sans voucher).
 export default function MockCheckoutPage(): ReactElement {
   const searchParams = useSearchParams();
   const reference = searchParams.get("reference") ?? "";
+  const [outcome, setOutcome] = useState<"pending" | "voucher" | "subscription" | "error">(
+    "pending",
+  );
   const [voucherCode, setVoucherCode] = useState<string | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,25 +38,42 @@ export default function MockCheckoutPage(): ReactElement {
     }
 
     const body: unknown = await response.json();
-    if (
+    const parsedVoucher =
       typeof body === "object" &&
       body !== null &&
       "voucherCode" in body &&
       typeof (body as { voucherCode: unknown }).voucherCode === "string"
-    ) {
-      setVoucherCode((body as { voucherCode: string }).voucherCode);
+        ? (body as { voucherCode: string }).voucherCode
+        : null;
+
+    if (parsedVoucher !== null) {
+      setVoucherCode(parsedVoucher);
+      setOutcome("voucher");
+    } else if (isSubscriptionReference(reference)) {
+      setOutcome("subscription");
     } else {
       setError("Paiement enregistré mais activation en attente.");
     }
   }
 
-  if (voucherCode !== null) {
+  if (outcome === "voucher") {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
         <h1 className="text-xl font-bold text-green-700">Vous êtes connecté !</h1>
         <p className="text-slate-600">Votre code d&apos;accès :</p>
         <p className="rounded-lg bg-slate-100 px-6 py-3 text-2xl font-mono font-bold tracking-wider">
           {voucherCode}
+        </p>
+      </main>
+    );
+  }
+
+  if (outcome === "subscription") {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="text-xl font-bold text-green-700">Abonnement activé !</h1>
+        <p className="text-slate-600">
+          Ton abonnement est maintenant actif. Tu peux retourner à ton tableau de bord.
         </p>
       </main>
     );

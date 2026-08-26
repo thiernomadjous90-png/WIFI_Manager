@@ -1,5 +1,23 @@
 # PRD — Plateforme SaaS de vente automatisée de tickets WiFi
 
+## État d'avancement (mis à jour au 27/08/2026)
+
+| Fonctionnalité | Statut |
+|---|---|
+| Inscription / connexion exploitant | ✅ Fonctionnel |
+| Gestion des zones WiFi, forfaits | ✅ Fonctionnel |
+| Connexion routeur MikroTik | 🟡 Mockée — intégration RouterOS API réelle non commencée |
+| Portail captif client + achat de ticket | ✅ Fonctionnel (paiement en mode mock) |
+| Paiement Mobile Money | 🟡 Code d'intégration **CinetPay** prêt, en attente de validation du compte marchand (KYC en cours) |
+| Facturation d'abonnement (exploitant → plateforme) | ✅ Fonctionnel (paiement en mode mock, même agrégateur CinetPay) |
+| Dashboard admin plateforme | 🔜 Non implémenté |
+
+**Décision prise** : l'agrégateur de paiement retenu est **CinetPay** (voir §9 mis à jour ci-dessous). PayCard (acteur guinéen local) a été évalué mais écarté pour l'instant faute de documentation API officielle publique — à reconsidérer si PayCard fournit un jour un accès développeur documenté.
+
+Détail technique complet : voir `README.md` à la racine du dépôt.
+
+---
+
 ## 1. Vision produit
 
 Permettre aux exploitants de zones WiFi (cybercafés, hotspots de quartier, hôtels, résidences) en Guinée et en Afrique de l'Ouest d'automatiser entièrement la vente de leurs tickets d'accès internet, en remplaçant la gestion manuelle des vouchers par un portail en ligne connecté directement à leurs routeurs MikroTik, avec paiement par Mobile Money.
@@ -59,7 +77,7 @@ Aujourd'hui, la majorité des exploitants de zones WiFi :
 2. **Connexion au routeur MikroTik** via RouterOS API (ou agent local si le routeur n'a pas d'IP publique) pour créer/révoquer automatiquement les utilisateurs Hotspot.
 3. **Configuration des forfaits** par l'exploitant (durée, volume de données, prix).
 4. **Portail captif client** : le client choisit un forfait, paie en Mobile Money, reçoit son code de connexion, est connecté automatiquement.
-5. **Paiement Mobile Money** via un agrégateur (CinetPay, PawaPay ou Kkiapay) couvrant Orange Money et MTN MoMo en Guinée.
+5. **Paiement Mobile Money** via **CinetPay** (agrégateur retenu — voir "État d'avancement" en tête de document), couvrant Orange Money et MTN MoMo en Guinée.
 6. **Dashboard exploitant minimal** : ventes du jour, historique, statut du/des routeur(s).
 7. **Facturation d'abonnement** de l'exploitant vers la plateforme (paiement récurrent).
 8. **Authentification** (exploitant) et gestion de session sécurisée.
@@ -103,7 +121,7 @@ Aujourd'hui, la majorité des exploitants de zones WiFi :
 - **Frontend** : portail captif client + dashboard exploitant + back-office admin.
 - **Backend** : API centrale gérant l'authentification, les abonnements, les forfaits, l'orchestration des paiements et la communication avec les routeurs.
 - **Intégration MikroTik** : connexion RouterOS API directe (si IP publique disponible) ou agent local léger installé chez l'exploitant, établissant une connexion sortante vers la plateforme.
-- **Intégration paiement** : agrégateur Mobile Money (webhook de confirmation de paiement → déclenchement de la création du voucher).
+- **Intégration paiement** : **CinetPay** (webhook de confirmation → rappel obligatoire de leur API de vérification avant tout traitement, exigence explicite de leur documentation — voir `services/payment/cinetpay.ts`). Un même mécanisme sert à la fois les achats de tickets clients et les factures d'abonnement exploitant, distingués par le préfixe de leur référence de paiement (`TCK-` / `SUB-`).
 - **Base de données** : modèle multi-tenant (exploitant → zones → routeurs → forfaits → ventes).
 
 *(Détail de la stack technique et des conventions de développement : voir `rules.md`.)*
@@ -122,7 +140,7 @@ Aujourd'hui, la majorité des exploitants de zones WiFi :
 | Risque | Impact | Mitigation |
 |---|---|---|
 | Routeurs sans IP publique fixe | Bloque l'intégration directe | Agent local léger en connexion sortante |
-| Délai d'obtention des accès API Mobile Money | Retarde le MVP | Passer par un agrégateur déjà connecté (CinetPay/PawaPay/Kkiapay) |
+| Délai d'obtention des accès API Mobile Money | Retardait le MVP | ✅ Résolu — CinetPay retenu, code d'intégration prêt ; validation KYC du compte en cours |
 | Faible littératie numérique des exploitants | Adoption lente | Onboarding assisté, UX très simplifiée |
 | Connectivité instable côté client final | Paiement/voucher non synchronisé | Mécanisme de retry + confirmation asynchrone robuste |
 

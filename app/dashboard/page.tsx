@@ -21,11 +21,16 @@ export default async function DashboardPage(): Promise<ReactElement> {
     <main className="mx-auto max-w-4xl px-6 py-10">
       <header className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-bold">Mes zones WiFi</h1>
-        <form action="/api/auth/logout" method="post">
-          <button type="submit" className="text-sm text-slate-500 hover:underline">
-            Déconnexion
-          </button>
-        </form>
+        <div className="flex items-center gap-4">
+          <Link href="/dashboard/subscription" className="text-sm text-brand hover:underline">
+            Mon abonnement
+          </Link>
+          <form action="/api/auth/logout" method="post">
+            <button type="submit" className="text-sm text-slate-500 hover:underline">
+              Déconnexion
+            </button>
+          </form>
+        </div>
       </header>
 
       <section aria-labelledby="new-zone" className="mb-10 rounded-xl border border-slate-200 bg-white p-5">
