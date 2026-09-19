@@ -23,14 +23,23 @@ export const createZoneSchema = z.object({
 });
 export type CreateZoneInput = z.infer<typeof createZoneSchema>;
 
-export const createRouterSchema = z.object({
-  zoneId: z.string().cuid(),
-  host: z.string().min(3),
-  apiPort: z.number().int().positive().default(8728),
-  username: z.string().min(1),
-  password: z.string().min(1),
-  connectionMode: z.enum(["direct", "agent"]).default("direct"),
-});
+// NOTE: en mode "agent", host/username/password ne sont pas nécessaires
+// côté plateforme — c'est l'agent local qui connaît les identifiants
+// RouterOS de son propre LAN (voir prisma/schema.prisma). Le refine ci-
+// dessous n'exige ces champs qu'en mode "direct".
+export const createRouterSchema = z
+  .object({
+    zoneId: z.string().cuid(),
+    host: z.string().min(3).optional(),
+    apiPort: z.number().int().positive().default(8728),
+    username: z.string().min(1).optional(),
+    password: z.string().min(1).optional(),
+    connectionMode: z.enum(["direct", "agent"]).default("direct"),
+  })
+  .refine(
+    (data) => data.connectionMode !== "direct" || (data.host && data.username && data.password),
+    { message: "IP, nom d'utilisateur et mot de passe requis en mode IP publique directe" },
+  );
 export type CreateRouterInput = z.infer<typeof createRouterSchema>;
 
 export const createForfaitSchema = z.object({
@@ -42,6 +51,9 @@ export const createForfaitSchema = z.object({
 });
 export type CreateForfaitInput = z.infer<typeof createForfaitSchema>;
 
+export const updateForfaitSchema = z.object({ isActive: z.boolean() });
+export type UpdateForfaitInput = z.infer<typeof updateForfaitSchema>;
+
 export const purchaseTicketSchema = z.object({
   zoneId: z.string().cuid(),
   forfaitId: z.string().cuid(),
@@ -52,14 +64,8 @@ export const purchaseTicketSchema = z.object({
 });
 export type PurchaseTicketInput = z.infer<typeof purchaseTicketSchema>;
 
-// NOTE: schéma du webhook de l'agrégateur de paiement — à ajuster une fois
-// le fournisseur réel choisi (CinetPay/PawaPay/Kkiapay) car chacun a un
-// format de payload différent. Ce schéma représente le contrat interne
-// normalisé que nos adaptateurs services/payment doivent produire.
-export const paymentWebhookSchema = z.object({
-  reference: z.string(),
-  status: z.enum(["success", "failed"]),
-  amountGnf: z.number().int().positive(),
-  signature: z.string(),
-});
-export type PaymentWebhookPayload = z.infer<typeof paymentWebhookSchema>;
+// NOTE: pas de schéma zod pour le webhook de paiement — CinetPay poste en
+// application/x-www-form-urlencoded avec des champs propres à leur API
+// (cpm_trans_id, etc.), parsés directement dans CinetpayAggregator.confirmPayment.
+// Le contrat normalisé côté application est ConfirmPaymentResult
+// (voir services/payment/aggregator.ts), pas un schéma d'entrée brut.

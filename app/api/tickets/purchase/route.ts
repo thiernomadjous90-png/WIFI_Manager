@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     },
   });
 
-  const aggregator = getPaymentAggregator();
+  const aggregator = getPaymentAggregator(parsed.data.paymentProvider);
   const result = await aggregator.initiatePayment({
     reference,
     amountGnf,
@@ -48,6 +48,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!result.ok) {
     await db.ticket.update({ where: { id: ticket.id }, data: { status: "FAILED" } });
     return NextResponse.json({ error: result.reason }, { status: 502 });
+  }
+
+  if (result.providerPaymentToken) {
+    await db.ticket.update({
+      where: { id: ticket.id },
+      data: { providerPaymentToken: result.providerPaymentToken },
+    });
   }
 
   return NextResponse.json({ ticketId: ticket.id, checkoutUrl: result.checkoutUrl });

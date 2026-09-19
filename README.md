@@ -25,7 +25,8 @@ Ce dépôt contient un **MVP fonctionnel de bout en bout, avec intégrations Mik
 | Configuration des forfaits | ✅ Fonctionnel |
 | Portail captif client + achat de ticket | ✅ Fonctionnel |
 | Paiement Mobile Money | 🟡 **Mocké** — voir `services/payment/aggregator.ts` |
-| Intégration RouterOS API réelle | 🟡 **Mockée** — voir `services/mikrotik/client.ts` |
+| Intégration RouterOS API réelle (IP publique directe) | ✅ Codée — voir `services/mikrotik/routeros-client.ts` |
+| Intégration MikroTik en mode agent (routeurs sans IP publique) | ✅ Codée — voir `services/mikrotik/agent-client.ts` et le dossier `/agent` |
 | Facturation d'abonnement (côté exploitant → plateforme) | 🔜 Non implémentée (modèle de données prêt, UI à faire) |
 | Dashboard admin plateforme | 🔜 Non implémenté |
 
@@ -64,7 +65,8 @@ Le seed affiche aussi l'URL du portail captif de test (`/portal/<zoneId>`).
 npm run dev          # serveur de développement
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint
-npm test              # vitest run
+npm test              # vitest run (tests unitaires, fonctions pures)
+npm run test:integration  # tests d'intégration des routes API (vraie base SQLite jetable)
 npm run prisma:migrate
 npm run db:seed
 ```

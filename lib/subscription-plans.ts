@@ -37,3 +37,17 @@ export function computeNextPeriodEnd(now: Date): Date {
 export function isSubscriptionExpired(currentPeriodEnd: Date, now: Date): boolean {
   return now.getTime() > currentPeriodEnd.getTime();
 }
+
+/**
+ * Détermine le statut RÉEL d'un abonnement à l'instant "now", en tenant
+ * compte de l'expiration — sans dépendre d'une tâche planifiée (cron) qui
+ * n'existe pas dans ce projet. Un abonnement "ACTIVE" ou "TRIALING" dont la
+ * période est dépassée devient effectivement "PAST_DUE", même si la valeur
+ * stockée en base n'a pas encore été mise à jour.
+ * NOTE: "CANCELED" reste "CANCELED" quoi qu'il arrive — une annulation
+ * explicite ne doit jamais être "réactivée" silencieusement par ce calcul.
+ */
+export function computeEffectiveStatus(storedStatus: string, currentPeriodEnd: Date, now: Date): string {
+  if (storedStatus === "CANCELED") return "CANCELED";
+  return isSubscriptionExpired(currentPeriodEnd, now) ? "PAST_DUE" : storedStatus;
+}

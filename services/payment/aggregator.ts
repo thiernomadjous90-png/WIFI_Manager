@@ -1,7 +1,13 @@
-// NOTE: interface indépendante du fournisseur réel (CinetPay / PawaPay /
-// Kkiapay — décision produit encore ouverte, voir PRD.md §9). Chaque
-// agrégateur a son propre format d'API et de webhook ; l'adaptateur concret
-// devra normaliser sa réponse vers ces types, sans changer les appelants.
+// NOTE: interface indépendante du fournisseur réel. Depuis l'intégration
+// CinetPay, la confirmation d'un paiement ne se limite plus à comparer une
+// signature : CinetPay déconseille explicitement de faire confiance au
+// contenu brut du webhook et impose de rappeler leur API de vérification
+// pour obtenir le statut définitif (voir services/payment/cinetpay.ts).
+// L'interface reflète donc ce modèle "notification → re-vérification",
+// qui s'applique aussi bien à CinetPay qu'à PawaPay/Kkiapay le cas échéant.
+
+import { CinetpayAggregator } from "./cinetpay";
+import { OrangeMoneyAggregator } from "./orange-money";
 
 export type InitiatePaymentInput = {
   readonly reference: string;
@@ -11,26 +17,37 @@ export type InitiatePaymentInput = {
 };
 
 export type InitiatePaymentResult =
-  | { readonly ok: true; readonly checkoutUrl: string }
+  | {
+      readonly ok: true;
+      readonly checkoutUrl: string;
+      // NOTE: certains agrégateurs (Orange Money direct) exigent de
+      // représenter ce jeton lors de la vérification ultérieure du
+      // paiement — CinetPay n'en a pas besoin, ce champ reste alors absent.
+      // Le champ est persisté par l'appelant (route d'achat/checkout) sur
+      // le Ticket/SubscriptionInvoice concerné.
+      readonly providerPaymentToken?: string;
+    }
+  | { readonly ok: false; readonly reason: string };
+
+export type ConfirmPaymentResult =
+  | { readonly ok: true; readonly reference: string; readonly status: "success" | "failed" | "pending" }
   | { readonly ok: false; readonly reason: string };
 
 export interface PaymentAggregator {
   initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentResult>;
   /**
-   * Vérifie la signature d'un webhook entrant avant tout traitement.
-   * NOTE: ne jamais traiter un webhook non vérifié (rules.md #9).
+   * Traite une notification entrante brute (body + headers) : vérifie son
+   * authenticité puis interroge, si besoin, l'API de vérification de
+   * l'agrégateur pour obtenir le statut définitif du paiement.
    */
-  verifyWebhookSignature(rawBody: string, signature: string): boolean;
+  confirmPayment(rawBody: string, headers: Headers): Promise<ConfirmPaymentResult>;
 }
 
 /**
  * Implémentation MOCK — simule un paiement toujours accepté, pour permettre
  * de développer et tester le flux d'achat de bout en bout sans compte
- * marchand réel (l'obtention d'un accès agrégateur peut prendre du temps,
- * voir PRD.md §11 "Risques").
- *
- * TODO (bloquant avant mise en production) : remplacer par le SDK/API réel
- * de l'agrégateur choisi, avec vérification de signature effective.
+ * marchand réel. Utilisée tant que PAYMENT_PROVIDER n'est pas défini à
+ * "cinetpay" dans les variables d'environnement.
  */
 export class MockPaymentAggregator implements PaymentAggregator {
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
@@ -43,13 +60,41 @@ export class MockPaymentAggregator implements PaymentAggregator {
     };
   }
 
-  verifyWebhookSignature(_rawBody: string, signature: string): boolean {
-    // NOTE: en mock, on accepte uniquement un secret de test connu, pour
-    // éviter que quelqu'un s'habitue par erreur à une vérification laxiste.
-    return signature === process.env.MOCK_WEBHOOK_SECRET;
+  async confirmPayment(rawBody: string): Promise<ConfirmPaymentResult> {
+    const parsed: unknown = JSON.parse(rawBody);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("reference" in parsed) ||
+      !("status" in parsed)
+    ) {
+      return { ok: false, reason: "Payload de notification invalide" };
+    }
+    const { reference, status } = parsed as { reference: unknown; status: unknown };
+    if (typeof reference !== "string" || (status !== "success" && status !== "failed")) {
+      return { ok: false, reason: "Payload de notification invalide" };
+    }
+    return { ok: true, reference, status };
   }
 }
 
-export function getPaymentAggregator(): PaymentAggregator {
-  return new MockPaymentAggregator();
+export function getPaymentAggregator(
+  provider: InitiatePaymentInput["provider"],
+): PaymentAggregator {
+  // NOTE: point d'extension unique — bascule vers le(s) vrai(s) agrégateur(s)
+  // dès que PAYMENT_PROVIDER=cinetpay et les clés API sont configurées, sans
+  // toucher au reste du code applicatif.
+  if (process.env.PAYMENT_PROVIDER !== "cinetpay") {
+    return new MockPaymentAggregator();
+  }
+
+  // NOTE: intégration Orange Money directe (API officielle Orange
+  // Developer), activée séparément par ORANGE_MONEY_DIRECT=true une fois les
+  // identifiants obtenus (voir .env.example) — évite la commission CinetPay
+  // sur la part Orange Money des paiements. MTN MoMo continue de passer par
+  // CinetPay dans tous les cas (pas d'intégration directe pour l'instant).
+  if (provider === "orange_money" && process.env.ORANGE_MONEY_DIRECT === "true") {
+    return new OrangeMoneyAggregator();
+  }
+  return new CinetpayAggregator();
 }

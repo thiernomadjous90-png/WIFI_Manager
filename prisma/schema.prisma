@@ -30,6 +30,12 @@ model Operator {
   // l'inscription pour ne pas alourdir l'onboarding.
   phone         String?
   passwordHash  String
+  // NOTE: distingue TOI (opérateur de la plateforme SaaS, voir PRD.md §3.3)
+  // des exploitants normaux. Volontairement pas activable depuis
+  // l'inscription publique — voir prisma/make-admin.ts pour te l'attribuer
+  // toi-même une fois ton compte créé (rules.md #9, ne jamais exposer un
+  // chemin d'élévation de privilège accessible publiquement).
+  isAdmin       Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -70,18 +76,52 @@ model MikrotikRouter {
   id              String   @id @default(cuid())
   zone            Zone     @relation(fields: [zoneId], references: [id])
   zoneId          String   @unique
-  // NOTE: host peut être une IP publique directe OU l'identifiant de l'agent
-  // local si le routeur n'a pas d'IP publique (voir services/mikrotik).
-  host            String
+  // NOTE: host/username/encryptedPassword ne sont utilisés qu'en mode
+  // "direct" (le serveur se connecte lui-même au routeur). En mode "agent",
+  // ces champs restent vides : c'est l'agent local, installé chez
+  // l'exploitant, qui connaît les identifiants RouterOS locaux — jamais
+  // transmis ni stockés côté plateforme (rules.md #9, minimiser la surface
+  // de secrets à protéger).
+  host            String?
   apiPort         Int      @default(8728)
-  username        String
+  username        String?
   // NOTE: le mot de passe est chiffré au repos avant d'être stocké
   // (voir lib/crypto.ts) — jamais stocké en clair, conformément à rules.md #9.
-  encryptedPassword String
+  encryptedPassword String?
   connectionMode  String   @default("direct") // "direct" | "agent"
+  // NOTE: jeton d'authentification de l'agent local (mode "agent"
+  // uniquement), chiffré au repos comme un mot de passe. Généré une seule
+  // fois à la connexion du routeur et affiché une seule fois à l'exploitant
+  // — voir app/api/routers/route.ts.
+  encryptedAgentToken String?
   isOnline        Boolean  @default(false)
   lastSeenAt      DateTime?
   createdAt       DateTime @default(now())
+
+  commands        RouterCommand[]
+}
+
+// File d'attente de commandes pour les routeurs en mode "agent" : le serveur
+// dépose une commande ici, l'agent local vient la récupérer par polling
+// HTTP (il ne peut pas être contacté directement, n'ayant pas d'IP publique),
+// l'exécute sur le routeur en LAN, puis revient poster le résultat.
+model RouterCommand {
+  id          String   @id @default(cuid())
+  // NOTE: onDelete Cascade — supprimer un routeur mal configuré doit
+  // pouvoir se faire sans être bloqué par son historique de commandes
+  // (rules.md #8, l'exploitant doit pouvoir se sortir seul d'une mauvaise
+  // configuration, voir app/api/routers/[routerId]/route.ts).
+  router      MikrotikRouter @relation(fields: [routerId], references: [id], onDelete: Cascade)
+  routerId    String
+  type        String   // "CREATE_HOTSPOT_USER" | "REVOKE_HOTSPOT_USER" | "PING"
+  payload     String   // JSON sérialisé, propre à chaque "type"
+  status      String   @default("PENDING") // PENDING | DISPATCHED | DONE | FAILED
+  result      String?  // JSON sérialisé du résultat une fois traité
+  createdAt   DateTime @default(now())
+  dispatchedAt DateTime?
+  completedAt DateTime?
+
+  @@index([routerId, status])
 }
 
 // Un forfait vendable (ex: 1h / 500 GNF)
@@ -115,6 +155,10 @@ model SubscriptionInvoice {
   status          String   @default("PENDING") // "PENDING" | "PAID" | "FAILED"
   paymentProvider String
   paymentReference String  @unique
+  // NOTE: jeton propre à certains agrégateurs (ex: "pay_token" d'Orange
+  // Money direct), nécessaire pour vérifier le statut définitif du paiement
+  // ensuite — voir services/payment/orange-money.ts. Absent pour CinetPay.
+  providerPaymentToken String?
   createdAt       DateTime @default(now())
   paidAt          DateTime?
 
@@ -133,6 +177,8 @@ model Ticket {
   amountGnf       Int
   paymentProvider String
   paymentReference String      @unique
+  // NOTE: voir la même note sur SubscriptionInvoice.providerPaymentToken.
+  providerPaymentToken String?
   voucherCode     String?
   createdAt       DateTime     @default(now())
   paidAt          DateTime?

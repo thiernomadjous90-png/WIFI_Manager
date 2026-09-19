@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeEffectiveStatus,
   computeNextPeriodEnd,
   getPlanPriceGnf,
   isSubscriptionExpired,
@@ -46,5 +47,29 @@ describe("isSubscriptionExpired", () => {
     const periodEnd = new Date("2026-02-01T00:00:00.000Z");
     const now = new Date("2026-01-02T00:00:00.000Z");
     expect(isSubscriptionExpired(periodEnd, now)).toBe(false);
+  });
+});
+
+describe("computeEffectiveStatus", () => {
+  const past = new Date("2026-01-01T00:00:00.000Z");
+  const future = new Date("2026-12-01T00:00:00.000Z");
+  const now = new Date("2026-06-01T00:00:00.000Z");
+
+  it("garde le statut stocké si la période n'est pas expirée", () => {
+    expect(computeEffectiveStatus("ACTIVE", future, now)).toBe("ACTIVE");
+    expect(computeEffectiveStatus("TRIALING", future, now)).toBe("TRIALING");
+  });
+
+  it("bascule en PAST_DUE si la période est expirée", () => {
+    expect(computeEffectiveStatus("ACTIVE", past, now)).toBe("PAST_DUE");
+    expect(computeEffectiveStatus("TRIALING", past, now)).toBe("PAST_DUE");
+  });
+
+  it("ne réactive jamais un abonnement CANCELED, même avec une période future", () => {
+    expect(computeEffectiveStatus("CANCELED", future, now)).toBe("CANCELED");
+  });
+
+  it("reste PAST_DUE si déjà PAST_DUE et toujours expiré", () => {
+    expect(computeEffectiveStatus("PAST_DUE", past, now)).toBe("PAST_DUE");
   });
 });

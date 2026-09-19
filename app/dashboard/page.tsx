@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
+import { isSubscriptionBlocked } from "@/lib/subscription-guard";
 import { CreateZoneForm } from "@/components/CreateZoneForm";
 
 export default async function DashboardPage(): Promise<ReactElement> {
@@ -11,17 +12,29 @@ export default async function DashboardPage(): Promise<ReactElement> {
     redirect("/login");
   }
 
-  const zones = await db.zone.findMany({
-    where: { operatorId: session.operatorId },
-    include: { router: true, forfaits: true },
-    orderBy: { createdAt: "desc" },
-  });
+  if (await isSubscriptionBlocked(session.operatorId)) {
+    redirect("/dashboard/subscription?blocked=1");
+  }
+
+  const [zones, operator] = await Promise.all([
+    db.zone.findMany({
+      where: { operatorId: session.operatorId },
+      include: { router: true, forfaits: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    db.operator.findUnique({ where: { id: session.operatorId }, select: { isAdmin: true } }),
+  ]);
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-10">
       <header className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-bold">Mes zones WiFi</h1>
         <div className="flex items-center gap-4">
+          {operator?.isAdmin === true && (
+            <Link href="/admin" className="text-sm font-medium text-slate-700 hover:underline">
+              Dashboard admin
+            </Link>
+          )}
           <Link href="/dashboard/subscription" className="text-sm text-brand hover:underline">
             Mon abonnement
           </Link>

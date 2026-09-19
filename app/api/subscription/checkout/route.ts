@@ -62,7 +62,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     },
   });
 
-  const aggregator = getPaymentAggregator();
+  const aggregator = getPaymentAggregator("orange_money");
   const result = await aggregator.initiatePayment({
     reference: invoice.paymentReference,
     amountGnf,
@@ -73,6 +73,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!result.ok) {
     await db.subscriptionInvoice.update({ where: { id: invoice.id }, data: { status: "FAILED" } });
     return NextResponse.json({ error: result.reason }, { status: 502 });
+  }
+
+  if (result.providerPaymentToken) {
+    await db.subscriptionInvoice.update({
+      where: { id: invoice.id },
+      data: { providerPaymentToken: result.providerPaymentToken },
+    });
   }
 
   return NextResponse.json({ checkoutUrl: result.checkoutUrl });

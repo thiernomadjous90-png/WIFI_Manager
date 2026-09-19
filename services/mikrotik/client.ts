@@ -1,7 +1,8 @@
 // NOTE: interface volontairement indépendante de toute librairie RouterOS
 // concrète (rules.md #8 — ne jamais inventer une intégration). Le connecteur
-// réel (ex: via la librairie "routeros-client" ou un agent local) doit
-// implémenter cette interface sans changer le reste de l'application.
+// réel implémente cette interface sans changer le reste de l'application.
+
+import { RouterosMikrotikClient } from "./routeros-client";
 
 export type CreateHotspotUserInput = {
   readonly routerId: string;
@@ -58,8 +59,12 @@ async function simulateNetworkDelay(): Promise<void> {
 }
 
 export function getMikrotikClient(): MikrotikClient {
-  // NOTE: point d'extension unique — le jour où le vrai client existe,
-  // on bascule ici selon une variable d'environnement, sans toucher
-  // au reste du code applicatif.
+  // NOTE: point d'extension unique — bascule vers le vrai client RouterOS
+  // dès que MIKROTIK_PROVIDER=routeros et les identifiants du routeur sont
+  // configurés (voir dashboard "Connecter le routeur"), sans toucher au
+  // reste du code applicatif.
+  if (process.env.MIKROTIK_PROVIDER === "routeros") {
+    return new RouterosMikrotikClient();
+  }
   return new MockMikrotikClient();
 }

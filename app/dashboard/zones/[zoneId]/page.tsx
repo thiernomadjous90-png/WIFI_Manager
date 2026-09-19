@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
-import { formatGnf, formatDuration } from "@/lib/pricing";
-import { ConnectRouterForm } from "@/components/ConnectRouterForm";
+import { formatGnf } from "@/lib/pricing";
+import { isSubscriptionBlocked } from "@/lib/subscription-guard";
+import { RouterManager } from "@/components/RouterManager";
 import { CreateForfaitForm } from "@/components/CreateForfaitForm";
+import { ForfaitsList } from "@/components/ForfaitsList";
 
 type ZoneDetailPageProps = {
   readonly params: { readonly zoneId: string };
@@ -17,6 +19,10 @@ export default async function ZoneDetailPage({
   const session = await getSession();
   if (!session) {
     redirect("/login");
+  }
+
+  if (await isSubscriptionBlocked(session.operatorId)) {
+    redirect("/dashboard/subscription?blocked=1");
   }
 
   const zone = await db.zone.findFirst({
@@ -43,13 +49,19 @@ export default async function ZoneDetailPage({
         <h2 id="router-section" className="mb-4 font-semibold">
           Routeur MikroTik
         </h2>
-        {zone.router !== null ? (
-          <p className="text-sm text-green-700">
-            Connecté ({zone.router.host}, mode {zone.router.connectionMode})
-          </p>
-        ) : (
-          <ConnectRouterForm zoneId={zone.id} />
-        )}
+        <RouterManager
+          zoneId={zone.id}
+          router={
+            zone.router !== null
+              ? {
+                  id: zone.router.id,
+                  isOnline: zone.router.isOnline,
+                  connectionMode: zone.router.connectionMode,
+                  host: zone.router.host,
+                }
+              : null
+          }
+        />
       </section>
 
       <section aria-labelledby="forfaits-section" className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
@@ -57,16 +69,15 @@ export default async function ZoneDetailPage({
           Forfaits
         </h2>
         <CreateForfaitForm zoneId={zone.id} />
-        <ul className="mt-4 flex flex-col gap-2">
-          {zone.forfaits.map((forfait) => (
-            <li key={forfait.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
-              <span>
-                {forfait.name} — {formatDuration(forfait.durationMinutes)}
-              </span>
-              <span className="font-medium">{formatGnf(forfait.priceGnf)}</span>
-            </li>
-          ))}
-        </ul>
+        <ForfaitsList
+          forfaits={zone.forfaits.map((forfait) => ({
+            id: forfait.id,
+            name: forfait.name,
+            durationMinutes: forfait.durationMinutes,
+            priceGnf: forfait.priceGnf,
+            isActive: forfait.isActive,
+          }))}
+        />
         {zone.forfaits.length > 0 && (
           <p className="mt-4 text-sm text-slate-500">
             Portail captif client :{" "}

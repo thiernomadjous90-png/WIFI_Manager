@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { isSubscriptionBlocked } from "@/lib/subscription-guard";
 import { createZoneSchema } from "@/types/schemas";
 
 export async function GET(): Promise<NextResponse> {
@@ -22,6 +23,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  // NOTE: même vérification que côté page (rules.md #9, défense en
+  // profondeur) — un exploitant bloqué ne doit pas pouvoir contourner le
+  // blocage en appelant directement l'API plutôt que l'interface.
+  if (await isSubscriptionBlocked(session.operatorId)) {
+    return NextResponse.json(
+      { error: "Abonnement expiré ou annulé. Renouvelle-le pour continuer." },
+      { status: 402 },
+    );
   }
 
   const body: unknown = await request.json();

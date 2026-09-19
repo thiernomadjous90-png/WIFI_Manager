@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { isSubscriptionReference } from "@/lib/payment-reference";
 
@@ -10,7 +10,22 @@ import { isSubscriptionReference } from "@/lib/payment-reference";
 // Elle imite l'écran de confirmation Mobile Money le temps du développement,
 // pour les deux flux possibles : achat de ticket (avec voucher) et paiement
 // d'abonnement exploitant (sans voucher).
+//
+// NOTE: Next.js exige que tout composant utilisant useSearchParams() soit
+// enveloppé dans une <Suspense> au niveau de la page, sinon le build de
+// production échoue ("should be wrapped in a suspense boundary") — voir
+// https://nextjs.org/docs/messages/missing-suspense-with-csr-bailout. On
+// isole donc la logique dans un composant interne, et la page par défaut
+// ne fait que l'envelopper.
 export default function MockCheckoutPage(): ReactElement {
+  return (
+    <Suspense fallback={null}>
+      <MockCheckoutContent />
+    </Suspense>
+  );
+}
+
+function MockCheckoutContent(): ReactElement {
   const searchParams = useSearchParams();
   const reference = searchParams.get("reference") ?? "";
   const [outcome, setOutcome] = useState<"pending" | "voucher" | "subscription" | "error">(
