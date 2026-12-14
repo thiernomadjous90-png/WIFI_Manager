@@ -7,7 +7,7 @@
 | Inscription / connexion exploitant | ✅ Fonctionnel |
 | Gestion des zones WiFi, forfaits | ✅ Fonctionnel |
 | Connexion routeur MikroTik — mode direct (IP publique) | ✅ Client RouterOS API codé, à valider sur un vrai routeur |
-| Connexion routeur MikroTik — mode agent (sans IP publique) | 🟠 Partiel — modèle de données et jeton d'agent prêts ; client serveur, API de polling et agent local à développer |
+| Connexion routeur MikroTik — mode agent (sans IP publique) | ✅ Agent local, API de polling et client serveur codés, à valider sur un vrai routeur |
 | Portail captif client + achat de ticket | ✅ Fonctionnel (paiement en mode mock) |
 | Paiement Mobile Money | 🟡 Intégrations **CinetPay** et **Orange Money direct** codées, en attente de validation des comptes marchands (KYC en cours) |
 | Facturation d'abonnement (exploitant → plateforme) | 🟡 Paiement d'abonnement fonctionnel (mode mock) ; renouvellement récurrent automatique à faire |

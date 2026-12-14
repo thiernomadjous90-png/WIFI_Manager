@@ -1,5 +1,8 @@
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
+import { encryptSecret } from "@/lib/crypto";
+import { generateAgentToken } from "@/lib/agent-token";
+import { AGENT_ROUTER_ID_HEADER } from "@/types/agent-protocol";
 
 /**
  * Vide toutes les tables entre deux tests, dans l'ordre inverse des
@@ -60,5 +63,41 @@ export async function createTestZoneWithForfait(operatorId: string) {
 export async function createTestRouter(zoneId: string) {
   return db.mikrotikRouter.create({
     data: { zoneId, connectionMode: "direct" },
+  });
+}
+
+/**
+ * Crée une zone + un routeur en mode agent avec son jeton, et retourne aussi
+ * le jeton en clair (tel que l'exploitant le recopie dans agent/.env).
+ */
+export async function createTestAgentRouter(options: { readonly lastSeenAt?: Date | null } = {}) {
+  const operator = await createTestOperator();
+  const { zone } = await createTestZoneWithForfait(operator.id);
+  const token = generateAgentToken();
+  const router = await db.mikrotikRouter.create({
+    data: {
+      zoneId: zone.id,
+      connectionMode: "agent",
+      encryptedAgentToken: encryptSecret(token),
+      lastSeenAt: options.lastSeenAt === undefined ? new Date() : options.lastSeenAt,
+    },
+  });
+  return { router, token };
+}
+
+/** Construit une requête HTTP telle que l'agent local l'enverrait. */
+export function agentRequest(
+  url: string,
+  credentials: { readonly routerId: string; readonly token: string },
+  body: unknown = {},
+): Request {
+  return new Request(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${credentials.token}`,
+      [AGENT_ROUTER_ID_HEADER]: credentials.routerId,
+    },
+    body: JSON.stringify(body),
   });
 }

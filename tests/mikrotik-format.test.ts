@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeRouterosError,
   formatRouterosDuration,
   isSafeRouterosIdentifier,
   megabytesToBytes,
@@ -48,5 +49,23 @@ describe("isSafeRouterosIdentifier", () => {
     expect(isSafeRouterosIdentifier('test"; /system/reboot')).toBe(false);
     expect(isSafeRouterosIdentifier("has space")).toBe(false);
     expect(isSafeRouterosIdentifier("")).toBe(false);
+  });
+});
+
+describe("describeRouterosError", () => {
+  it("garde le message d'erreur quand il existe", () => {
+    expect(describeRouterosError(new Error("invalid user name or password"))).toBe(
+      "invalid user name or password",
+    );
+  });
+
+  it("se rabat sur le code système quand le message est vide", () => {
+    const error = Object.assign(new Error(""), { code: "ECONNREFUSED" });
+    expect(describeRouterosError(error)).toBe("Connexion au routeur impossible (ECONNREFUSED)");
+  });
+
+  it("donne un message générique sinon", () => {
+    expect(describeRouterosError(new Error(""))).toBe("Erreur de connexion au routeur MikroTik");
+    expect(describeRouterosError("boom")).toBe("Erreur de connexion au routeur MikroTik");
   });
 });

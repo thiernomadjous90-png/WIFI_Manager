@@ -5,6 +5,7 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { formatGnf } from "@/lib/pricing";
 import { isSubscriptionBlocked } from "@/lib/subscription-guard";
+import { isAgentOnline } from "@/lib/agent-protocol";
 import { RouterManager } from "@/components/RouterManager";
 import { CreateForfaitForm } from "@/components/CreateForfaitForm";
 import { ForfaitsList } from "@/components/ForfaitsList";
@@ -55,9 +56,21 @@ export default async function ZoneDetailPage({
             zone.router !== null
               ? {
                   id: zone.router.id,
-                  isOnline: zone.router.isOnline,
+                  // NOTE: en mode agent, le flag isOnline n'est jamais remis à
+                  // false quand l'agent s'arrête — seul l'âge du dernier
+                  // polling dit s'il est réellement en ligne.
+                  isOnline:
+                    zone.router.connectionMode === "agent"
+                      ? isAgentOnline(zone.router.lastSeenAt, new Date())
+                      : zone.router.isOnline,
                   connectionMode: zone.router.connectionMode,
                   host: zone.router.host,
+                  lastSeenLabel:
+                    zone.router.lastSeenAt?.toLocaleString("fr-FR", {
+                      timeZone: "Africa/Conakry",
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }) ?? null,
                 }
               : null
           }

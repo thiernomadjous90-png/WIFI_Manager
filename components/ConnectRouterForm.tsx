@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormField } from "@/components/FormField";
+import { AgentTokenPanel } from "@/components/AgentTokenPanel";
 
 type ConnectRouterFormProps = {
   readonly zoneId: string;
@@ -29,7 +30,10 @@ export function ConnectRouterForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offlineWarning, setOfflineWarning] = useState(false);
-  const [issuedAgentToken, setIssuedAgentToken] = useState<string | null>(null);
+  const [issuedAgentToken, setIssuedAgentToken] = useState<{
+    readonly routerId: string;
+    readonly token: string;
+  } | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -63,7 +67,7 @@ export function ConnectRouterForm({
     const routerData =
       typeof body === "object" && body !== null && "router" in body
         ? (body as {
-            router: { isOnline?: unknown; agentToken?: unknown };
+            router: { id?: unknown; isOnline?: unknown };
           }).router
         : null;
 
@@ -73,11 +77,11 @@ export function ConnectRouterForm({
         ? (body as { agentToken: unknown }).agentToken
         : null;
 
-    if (typeof agentToken === "string") {
+    if (typeof agentToken === "string" && typeof routerData?.id === "string") {
       // NOTE: ce jeton n'est affiché qu'une seule fois — on ne le
       // redemande jamais au serveur ensuite (rules.md #9). En mode "edit",
       // ça régénère aussi un nouveau jeton et invalide l'ancien.
-      setIssuedAgentToken(agentToken);
+      setIssuedAgentToken({ routerId: routerData.id, token: agentToken });
       return;
     }
     if (!isOnline) {
@@ -90,30 +94,15 @@ export function ConnectRouterForm({
 
   if (issuedAgentToken !== null) {
     return (
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-        <p className="font-semibold text-amber-800">
-          Routeur {mode === "edit" ? "mis à jour" : "enregistré"} en mode agent — copie ce jeton
-          maintenant
-        </p>
-        <p className="mt-1 text-amber-700">
-          {mode === "edit" && "L'ancien jeton ne fonctionne plus. "}
-          Il ne sera plus jamais réaffiché. Colle-le dans la configuration de l&apos;agent local
-          (voir le dossier <code>/agent</code> du projet) avec l&apos;identifiant de ce routeur.
-        </p>
-        <code className="mt-3 block break-all rounded bg-white px-3 py-2 font-mono text-xs">
-          {issuedAgentToken}
-        </code>
-        <button
-          type="button"
-          onClick={() => {
-            router.refresh();
-            onSuccess?.();
-          }}
-          className="mt-3 text-sm font-medium text-brand hover:underline"
-        >
-          C&apos;est noté
-        </button>
-      </div>
+      <AgentTokenPanel
+        routerId={issuedAgentToken.routerId}
+        token={issuedAgentToken.token}
+        isUpdate={mode === "edit"}
+        onAcknowledge={() => {
+          router.refresh();
+          onSuccess?.();
+        }}
+      />
     );
   }
 
@@ -143,10 +132,10 @@ export function ConnectRouterForm({
         </>
       ) : (
         <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-          Aucun identifiant à saisir ici : tu en auras besoin uniquement dans la configuration de
-          l&apos;agent local, installé directement chez toi ou l&apos;exploitant (voir le dossier{" "}
-          <code>/agent</code> du projet). Un jeton de connexion te sera donné à l&apos;étape
-          suivante{mode === "edit" ? " (l'ancien sera invalidé)" : ""}.
+          Aucun identifiant à saisir ici : les identifiants RouterOS restent sur ton réseau local,
+          dans la configuration de l&apos;agent installé sur une machine branchée au même réseau
+          que le routeur (voir <code>agent/README.md</code>). Un jeton de connexion te sera donné
+          à l&apos;étape suivante{mode === "edit" ? " (l'ancien sera invalidé)" : ""}.
         </p>
       )}
 

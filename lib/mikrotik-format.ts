@@ -23,6 +23,22 @@ export function formatRouterosDuration(totalMinutes: number): string {
   return days > 0 ? `${days}d${time}` : time;
 }
 
+/**
+ * Message lisible pour une erreur levée par node-routeros.
+ * NOTE: la librairie peut lever une erreur au message vide (constaté sur un
+ * routeur injoignable) — on se rabat alors sur son code système (ex:
+ * ECONNREFUSED), puis sur un message générique, pour ne jamais remonter un
+ * motif d'échec vide.
+ */
+export function describeRouterosError(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.message.trim() !== "") return error.message;
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && code !== "") return `Connexion au routeur impossible (${code})`;
+  }
+  return "Erreur de connexion au routeur MikroTik";
+}
+
 /** Convertit un volume en mégaoctets vers des octets (attendu par RouterOS). */
 export function megabytesToBytes(megabytes: number): number {
   return Math.max(0, Math.round(megabytes)) * 1024 * 1024;

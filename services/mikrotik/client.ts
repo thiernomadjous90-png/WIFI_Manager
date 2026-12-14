@@ -3,6 +3,8 @@
 // réel implémente cette interface sans changer le reste de l'application.
 
 import { RouterosMikrotikClient } from "./routeros-client";
+import { createAgentMikrotikClient } from "./agent-client";
+import { createDispatchingMikrotikClient } from "./dispatching-client";
 
 export type CreateHotspotUserInput = {
   readonly routerId: string;
@@ -28,9 +30,8 @@ export interface MikrotikClient {
  * délai réseau, pour permettre de développer et tester tout le flux
  * paiement → voucher → activation sans routeur physique.
  *
- * TODO (bloquant avant mise en production) : remplacer par un vrai client
- * RouterOS API (connexion directe si IP publique dispo, ou communication
- * avec l'agent local sinon — voir PRD.md §9 et le risque associé §11).
+ * En production, MIKROTIK_PROVIDER=routeros active les vrais clients
+ * (voir getMikrotikClient ci-dessous).
  */
 export class MockMikrotikClient implements MikrotikClient {
   async createHotspotUser(
@@ -59,12 +60,15 @@ async function simulateNetworkDelay(): Promise<void> {
 }
 
 export function getMikrotikClient(): MikrotikClient {
-  // NOTE: point d'extension unique — bascule vers le vrai client RouterOS
-  // dès que MIKROTIK_PROVIDER=routeros et les identifiants du routeur sont
-  // configurés (voir dashboard "Connecter le routeur"), sans toucher au
-  // reste du code applicatif.
+  // NOTE: point d'extension unique — avec MIKROTIK_PROVIDER=routeros, chaque
+  // appel est aiguillé selon le mode du routeur visé : API RouterOS directe
+  // ou file de commandes de l'agent local. Sans cette variable, tout reste
+  // simulé (mock), y compris les routeurs en mode agent.
   if (process.env.MIKROTIK_PROVIDER === "routeros") {
-    return new RouterosMikrotikClient();
+    return createDispatchingMikrotikClient({
+      direct: new RouterosMikrotikClient(),
+      agent: createAgentMikrotikClient(),
+    });
   }
   return new MockMikrotikClient();
 }

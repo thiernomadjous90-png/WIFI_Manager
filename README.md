@@ -26,7 +26,7 @@ Ce dépôt contient un **MVP fonctionnel de bout en bout**, avec paiement Mobile
 | Portail captif client + achat de ticket | ✅ Fonctionnel |
 | Paiement Mobile Money | 🟡 Mock par défaut. Intégrations **CinetPay** (`services/payment/cinetpay.ts`) et **Orange Money direct** (`services/payment/orange-money.ts`) codées, en attente des comptes marchands |
 | Intégration RouterOS API réelle (IP publique directe) | ✅ Codée — `services/mikrotik/routeros-client.ts`, activée par `MIKROTIK_PROVIDER=routeros` |
-| Intégration MikroTik en mode agent (routeurs sans IP publique) | 🟠 **Partielle** — modèle `RouterCommand` et jeton d'agent prêts ; manquent `AgentMikrotikClient`, les routes API interrogées par l'agent, et l'agent local lui-même |
+| Intégration MikroTik en mode agent (routeurs sans IP publique) | ✅ Codée — client serveur `services/mikrotik/agent-client.ts`, routes `/api/agent/*`, agent local dans [`agent/`](./agent/README.md). À valider sur un vrai routeur |
 | Facturation d'abonnement (côté exploitant → plateforme) | 🟡 Paiement d'abonnement fonctionnel (`/dashboard/subscription`) ; renouvellement récurrent automatique non implémenté |
 | Dashboard admin plateforme | ✅ Fonctionnel (`/admin` : exploitants, revenus, abonnements à risque). Promouvoir un compte admin : `npm run make-admin` |
 
@@ -69,13 +69,14 @@ npm test              # vitest run (tests unitaires, fonctions pures)
 npm run test:integration  # tests d'intégration des routes API (vraie base SQLite jetable)
 npm run prisma:migrate
 npm run db:seed
+npm run agent        # agent local MikroTik (voir agent/README.md)
 ```
 
 ## Avant la mise en production
 
 Ces points bloquants sont documentés dans le code (commentaires `TODO`) et dans `PRD.md` §11 (risques) :
 
-1. **Terminer le mode agent MikroTik** (routeurs sans IP publique, cas le plus fréquent en zone résidentielle/cybercafé) : client côté serveur, routes API de polling, agent local. Le mode direct est déjà codé.
+1. **Valider les deux modes MikroTik sur un vrai routeur** (direct et agent), puis mettre `MIKROTIK_PROVIDER=routeros`. Prévoir aussi la réactivation des tickets restés `PAID` quand le routeur ou l'agent était hors ligne au moment du paiement.
 2. **Activer le paiement réel** (CinetPay / Orange Money, code prêt) une fois les comptes marchands validés, et vérifier la signature des webhooks en conditions réelles.
 3. **Passer de SQLite à PostgreSQL** (voir NOTE dans `prisma/schema.prisma`) pour la production multi-tenant.
 4. **Retirer la route `/api/payments/mock-confirm`**, outil de développement uniquement (déjà désactivée automatiquement quand `NODE_ENV=production`, mais à supprimer du code avant le premier vrai déploiement).
@@ -91,6 +92,7 @@ Voir `rules.md` §3 pour la convention détaillée. Résumé :
 /features/<domaine>      → logique métier par domaine (ex: features/tickets)
 /lib                      → utilitaires purs (pricing, session, crypto)
 /services                 → intégrations externes (MikroTik, paiement)
+/agent                    → agent local MikroTik, installé chez l'exploitant
 /types                    → schémas zod partagés
 /prisma                   → schéma de base de données + seed
 /tests                    → tests unitaires (Vitest)

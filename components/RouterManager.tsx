@@ -10,6 +10,7 @@ type RouterInfo = {
   readonly isOnline: boolean;
   readonly connectionMode: string;
   readonly host: string | null;
+  readonly lastSeenLabel: string | null;
 };
 
 type RouterManagerProps = {
@@ -82,13 +83,29 @@ export function RouterManager({ zoneId, router: existingRouter }: RouterManagerP
           ? "agent local"
           : `IP directe (${existingRouter.host})`}
       </p>
-      {!existingRouter.isOnline && (
+      {existingRouter.connectionMode === "agent" && (
         <p className="mt-1 text-slate-500">
-          Les ventes échoueront tant que le routeur n&apos;est pas joignable. Vérifie sa connexion
-          internet et que l&apos;API RouterOS (port 8728) est activée, ou corrige la configuration
-          ci-dessous.
+          Identifiant du routeur pour l&apos;agent :{" "}
+          <code className="break-all font-mono text-xs">{routerId}</code>
+          {existingRouter.lastSeenLabel !== null &&
+            ` — dernier contact de l'agent : ${existingRouter.lastSeenLabel}`}
         </p>
       )}
+      {!existingRouter.isOnline &&
+        (existingRouter.connectionMode === "agent" ? (
+          <p className="mt-1 text-slate-500">
+            Les ventes échoueront tant que l&apos;agent local ne tourne pas. Vérifie que la machine
+            qui l&apos;héberge est allumée et connectée à internet, puis lance{" "}
+            <code>npm run agent -- --check</code> pour diagnostiquer. Jeton perdu ? Modifie la
+            configuration pour en générer un nouveau.
+          </p>
+        ) : (
+          <p className="mt-1 text-slate-500">
+            Les ventes échoueront tant que le routeur n&apos;est pas joignable. Vérifie sa connexion
+            internet et que l&apos;API RouterOS (port 8728) est activée, ou corrige la configuration
+            ci-dessous.
+          </p>
+        ))}
 
       <div className="mt-3 flex gap-4">
         <button

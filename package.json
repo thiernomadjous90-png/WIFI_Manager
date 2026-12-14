@@ -16,7 +16,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "make-admin": "tsx prisma/make-admin.ts"
+    "make-admin": "tsx prisma/make-admin.ts",
+    "agent": "tsx --env-file=agent/.env agent/main.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
