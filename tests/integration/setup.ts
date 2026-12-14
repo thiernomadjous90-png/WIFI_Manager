@@ -4,7 +4,7 @@
 // lisent ces variables au moment de leur propre initialisation. Aucune
 // vraie valeur ici : ce fichier est commité (rules.md #9).
 
-process.env.DATABASE_URL ??= "file:./prisma/test.db";
+process.env.DATABASE_URL ??= "file:./test.db";
 process.env.SESSION_SECRET ??= "test-session-secret-at-least-32-characters-long";
 process.env.CREDENTIALS_ENCRYPTION_KEY ??= "test-encryption-key-at-least-32-characters";
 process.env.CINETPAY_API_KEY ??= "test-cinetpay-api-key";

@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/payments/webhook/route";
 import { db } from "@/lib/db";
-import { createTestOperator, createTestZoneWithForfait, resetDatabase } from "./helpers";
+import {
+  createTestOperator,
+  createTestRouter,
+  createTestZoneWithForfait,
+  resetDatabase,
+} from "./helpers";
 
 // NOTE: CinetpayAggregator.confirmPayment appelle réellement leur API de
 // vérification via fetch() — voir services/payment/cinetpay.ts. On simule
@@ -20,6 +25,7 @@ describe("POST /api/payments/webhook (CinetPay)", () => {
   async function createPendingTicket() {
     const operator = await createTestOperator();
     const { zone, forfait } = await createTestZoneWithForfait(operator.id);
+    await createTestRouter(zone.id);
     return db.ticket.create({
       data: {
         zoneId: zone.id,

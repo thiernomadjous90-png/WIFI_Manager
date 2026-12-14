@@ -15,7 +15,7 @@ Plateforme SaaS permettant aux exploitants de zones WiFi (cybercafés, hotspots)
 
 ## État d'avancement de ce scaffold
 
-Ce dépôt contient un **MVP fonctionnel de bout en bout, avec intégrations MikroTik et Mobile Money simulées (mock)**, conforme à la portée Phase 1 du PRD :
+Ce dépôt contient un **MVP fonctionnel de bout en bout**, avec paiement Mobile Money encore en mode simulé (mock) par défaut, conforme à la portée Phase 1 du PRD :
 
 | Fonctionnalité | Statut |
 |---|---|
@@ -24,13 +24,13 @@ Ce dépôt contient un **MVP fonctionnel de bout en bout, avec intégrations Mik
 | Connexion d'un routeur MikroTik | ✅ Fonctionnel (identifiants chiffrés au repos) |
 | Configuration des forfaits | ✅ Fonctionnel |
 | Portail captif client + achat de ticket | ✅ Fonctionnel |
-| Paiement Mobile Money | 🟡 **Mocké** — voir `services/payment/aggregator.ts` |
-| Intégration RouterOS API réelle (IP publique directe) | ✅ Codée — voir `services/mikrotik/routeros-client.ts` |
-| Intégration MikroTik en mode agent (routeurs sans IP publique) | ✅ Codée — voir `services/mikrotik/agent-client.ts` et le dossier `/agent` |
-| Facturation d'abonnement (côté exploitant → plateforme) | 🔜 Non implémentée (modèle de données prêt, UI à faire) |
-| Dashboard admin plateforme | 🔜 Non implémenté |
+| Paiement Mobile Money | 🟡 Mock par défaut. Intégrations **CinetPay** (`services/payment/cinetpay.ts`) et **Orange Money direct** (`services/payment/orange-money.ts`) codées, en attente des comptes marchands |
+| Intégration RouterOS API réelle (IP publique directe) | ✅ Codée — `services/mikrotik/routeros-client.ts`, activée par `MIKROTIK_PROVIDER=routeros` |
+| Intégration MikroTik en mode agent (routeurs sans IP publique) | 🟠 **Partielle** — modèle `RouterCommand` et jeton d'agent prêts ; manquent `AgentMikrotikClient`, les routes API interrogées par l'agent, et l'agent local lui-même |
+| Facturation d'abonnement (côté exploitant → plateforme) | 🟡 Paiement d'abonnement fonctionnel (`/dashboard/subscription`) ; renouvellement récurrent automatique non implémenté |
+| Dashboard admin plateforme | ✅ Fonctionnel (`/admin` : exploitants, revenus, abonnements à risque). Promouvoir un compte admin : `npm run make-admin` |
 
-Les deux intégrations externes critiques (MikroTik et agrégateur de paiement) sont conçues **derrière une interface claire** (`MikrotikClient`, `PaymentAggregator`) précisément pour que brancher les vraies API n'impacte aucun autre fichier du projet. C'est la prochaine étape prioritaire avant toute mise en production — voir les commentaires `TODO` dans ces deux fichiers.
+Les deux intégrations externes critiques (MikroTik et agrégateur de paiement) sont conçues **derrière une interface claire** (`MikrotikClient`, `PaymentAggregator`) précisément pour que brancher les vraies API n'impacte aucun autre fichier du projet — voir les commentaires `TODO` dans ces fichiers.
 
 ## Démarrage en local
 
@@ -75,11 +75,11 @@ npm run db:seed
 
 Ces points bloquants sont documentés dans le code (commentaires `TODO`) et dans `PRD.md` §11 (risques) :
 
-1. **Remplacer `MockMikrotikClient`** par une vraie intégration RouterOS API — décider entre connexion directe (routeurs avec IP publique) et agent local (routeurs sans IP publique, cas le plus fréquent en zone résidentielle/cybercafé).
-2. **Remplacer `MockPaymentAggregator`** par un agrégateur réel couvrant Orange Money / MTN MoMo (CinetPay, PawaPay ou Kkiapay), avec vérification de signature de webhook effective.
+1. **Terminer le mode agent MikroTik** (routeurs sans IP publique, cas le plus fréquent en zone résidentielle/cybercafé) : client côté serveur, routes API de polling, agent local. Le mode direct est déjà codé.
+2. **Activer le paiement réel** (CinetPay / Orange Money, code prêt) une fois les comptes marchands validés, et vérifier la signature des webhooks en conditions réelles.
 3. **Passer de SQLite à PostgreSQL** (voir NOTE dans `prisma/schema.prisma`) pour la production multi-tenant.
 4. **Retirer la route `/api/payments/mock-confirm`**, outil de développement uniquement (déjà désactivée automatiquement quand `NODE_ENV=production`, mais à supprimer du code avant le premier vrai déploiement).
-5. **Implémenter la facturation d'abonnement récurrente** de l'exploitant vers la plateforme.
+5. **Automatiser le renouvellement récurrent** de l'abonnement exploitant (le paiement ponctuel existe déjà).
 
 ## Structure du projet
 
@@ -94,4 +94,5 @@ Voir `rules.md` §3 pour la convention détaillée. Résumé :
 /types                    → schémas zod partagés
 /prisma                   → schéma de base de données + seed
 /tests                    → tests unitaires (Vitest)
+/tests/integration        → tests d'intégration des routes API (base SQLite jetable prisma/test.db)
 ```

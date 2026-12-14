@@ -1,16 +1,17 @@
 # PRD — Plateforme SaaS de vente automatisée de tickets WiFi
 
-## État d'avancement (mis à jour au 27/08/2026)
+## État d'avancement (mis à jour au 14/12/2026)
 
 | Fonctionnalité | Statut |
 |---|---|
 | Inscription / connexion exploitant | ✅ Fonctionnel |
 | Gestion des zones WiFi, forfaits | ✅ Fonctionnel |
-| Connexion routeur MikroTik | 🟡 Mockée — intégration RouterOS API réelle non commencée |
+| Connexion routeur MikroTik — mode direct (IP publique) | ✅ Client RouterOS API codé, à valider sur un vrai routeur |
+| Connexion routeur MikroTik — mode agent (sans IP publique) | 🟠 Partiel — modèle de données et jeton d'agent prêts ; client serveur, API de polling et agent local à développer |
 | Portail captif client + achat de ticket | ✅ Fonctionnel (paiement en mode mock) |
-| Paiement Mobile Money | 🟡 Code d'intégration **CinetPay** prêt, en attente de validation du compte marchand (KYC en cours) |
-| Facturation d'abonnement (exploitant → plateforme) | ✅ Fonctionnel (paiement en mode mock, même agrégateur CinetPay) |
-| Dashboard admin plateforme | 🔜 Non implémenté |
+| Paiement Mobile Money | 🟡 Intégrations **CinetPay** et **Orange Money direct** codées, en attente de validation des comptes marchands (KYC en cours) |
+| Facturation d'abonnement (exploitant → plateforme) | 🟡 Paiement d'abonnement fonctionnel (mode mock) ; renouvellement récurrent automatique à faire |
+| Dashboard admin plateforme | ✅ Fonctionnel (vue exploitants, revenus, abonnements à risque) |
 
 **Décision prise** : l'agrégateur de paiement retenu est **CinetPay** (voir §9 mis à jour ci-dessous). PayCard (acteur guinéen local) a été évalué mais écarté pour l'instant faute de documentation API officielle publique — à reconsidérer si PayCard fournit un jour un accès développeur documenté.
 

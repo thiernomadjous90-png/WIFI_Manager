@@ -50,3 +50,15 @@ export async function createTestZoneWithForfait(operatorId: string) {
   });
   return { zone, forfait };
 }
+
+/**
+ * Associe un routeur (mode "direct", sans identifiants) à une zone.
+ * NOTE: sans routeur, activatePaidTicket refuse d'activer le ticket — les
+ * tests qui vont jusqu'à la génération du voucher en ont besoin. Le client
+ * MikroTik utilisé en test est le mock (MIKROTIK_PROVIDER non défini).
+ */
+export async function createTestRouter(zoneId: string) {
+  return db.mikrotikRouter.create({
+    data: { zoneId, connectionMode: "direct" },
+  });
+}
